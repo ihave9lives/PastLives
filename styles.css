@@ -1773,3 +1773,18 @@ body.lyrics-ios .lyric-line.active {
 .ctrl-btn:hover {
   transform: scale(1.12);
 }
+
+/* Clean Centered Proportions on Maximized / Large Windows */
+.now-playing-grid {
+  max-width: 1120px;
+  width: 100%;
+  margin: auto !important;
+  gap: 52px;
+}
+
+@media (min-width: 1400px) {
+  .album-art-wrapper {
+    width: 340px;
+    height: 340px;
+  }
+}

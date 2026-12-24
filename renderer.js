@@ -784,7 +784,7 @@ flowTrackEl.addEventListener('wheel', (e) => {
 function recordPlayStats(t) {
   const recent = JSON.parse(localStorage.getItem('poweramp_recent') || '[]').filter(p => p !== t.path);
   recent.unshift(t.path);
-  localStorage.setItem('poweramp_recent', JSON.stringify(recent.slice(0, 12)));
+  localStorage.setItem('poweramp_recent', JSON.stringify(recent.slice(0, 24)));
 
   const counts = JSON.parse(localStorage.getItem('poweramp_playcounts') || '{}');
   counts[t.path] = (counts[t.path] || 0) + 1;
@@ -801,13 +801,15 @@ function renderHome() {
   const recentPaths = JSON.parse(localStorage.getItem('poweramp_recent') || '[]');
   const counts = JSON.parse(localStorage.getItem('poweramp_playcounts') || '{}');
 
+  const getAlbumCover = (t) => t.cover || (tracks.find(x => x.album === t.album && x.cover)?.cover) || null;
   const makeTrackCard = (t, subText) => {
     const idx = tracks.indexOf(t);
+    const cov = getAlbumCover(t);
     const card = document.createElement('div');
     card.className = 'home-card';
     card.innerHTML = `
       <div class="album-card-art" style="margin-bottom:8px;">
-        ${t.cover ? `<img src="${t.cover}" alt="" />` : `<span style="opacity:.4;font-size:28px">&#9835;</span>`}
+        ${cov ? `<img src="${cov}" alt="" />` : `<span style="opacity:.4;font-size:28px">&#9835;</span>`}
       </div>
       <div class="home-card-title">${t.title}</div>
       <div class="home-card-sub">${subText}</div>
@@ -833,7 +835,7 @@ function renderHome() {
   if (recentTracks.length === 0) {
     recentEl.innerHTML = '<div class="home-card-sub">No tracks played yet.</div>';
   } else {
-    recentTracks.slice(0, 6).forEach(t => recentEl.appendChild(makeTrackCard(t, t.artist)));
+    recentTracks.slice(0, 12).forEach(t => recentEl.appendChild(makeTrackCard(t, t.artist)));
   }
 
   if (mostEl) {
