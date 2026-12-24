@@ -1,0 +1,268 @@
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const AUDIO_EXTENSIONS = new Set([
+  '.flac', '.wav', '.alac', '.m4a', '.ogg', '.opus', '.mp3', '.aac', '.aiff', '.aif', '.wma'
+]);
+
+let mainWindow;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1220,
+    height: 780,
+    minWidth: 960,
+    minHeight: 640,
+    frame: false,
+    icon: path.join(__dirname, 'logo.png'),
+    backgroundColor: '#0a0c10',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  mainWindow.loadFile('index.html');
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+ipcMain.on('window-minimize', () => mainWindow?.minimize());
+ipcMain.on('window-maximize', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+});
+ipcMain.on('window-close', () => mainWindow?.close());
+
+let isMiniMode = false;
+let savedBounds = null;
+ipcMain.handle('toggle-mini-mode', () => {
+  if (!mainWindow) return false;
+  isMiniMode = !isMiniMode;
+  if (isMiniMode) {
+    savedBounds = mainWindow.getBounds();
+    mainWindow.setMinimumSize(420, 100);
+    mainWindow.setSize(480, 110);
+    mainWindow.setAlwaysOnTop(true);
+  } else {
+    mainWindow.setAlwaysOnTop(false);
+    mainWindow.setMinimumSize(960, 640);
+    if (savedBounds) mainWindow.setBounds(savedBounds);
+    else mainWindow.setSize(1220, 780);
+  }
+  return isMiniMode;
+});
+
+function walkDir(dir, fileList = []) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      try {
+        walkDir(fullPath, fileList);
+      } catch (_) {}
+    } else if (entry.isFile()) {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (AUDIO_EXTENSIONS.has(ext)) {
+        fileList.push(fullPath);
+      }
+    }
+  }
+  return fileList;
+}
+
+async function scanMusicFolder(folderPath) {
+  if (!folderPath || !fs.existsSync(folderPath)) return null;
+  const files = walkDir(folderPath);
+  const mm = await import('music-metadata');
+  const tracks = [];
+
+  for (const filePath of files) {
+    try {
+      const metadata = await mm.parseFile(filePath, { duration: true });
+      const { common, format } = metadata;
+      let cover = null;
+      if (common.picture && common.picture.length > 0) {
+        const pic = common.picture[0];
+        cover = `data:${pic.format};base64,${Buffer.from(pic.data).toString('base64')}`;
+      }
+      tracks.push({
+        path: filePath,
+        fileName: path.basename(filePath),
+        folder: path.basename(path.dirname(filePath)),
+        title: common.title || path.basename(filePath, path.extname(filePath)),
+        artist: common.artist || 'Unknown Artist',
+        album: common.album || 'Unknown Album',
+        duration: format.duration || 0,
+        codec: (format.codec || path.extname(filePath).slice(1)).toUpperCase(),
+        sampleRate: format.sampleRate || 44100,
+        bitsPerSample: format.bitsPerSample || 16,
+        bitrate: format.bitrate ? Math.round(format.bitrate / 1000) : null,
+        lossless: Boolean(format.lossless),
+        cover
+      });
+    } catch (_) {
+      tracks.push({
+        path: filePath,
+        fileName: path.basename(filePath),
+        folder: path.basename(path.dirname(filePath)),
+        title: path.basename(filePath, path.extname(filePath)),
+        artist: 'Unknown Artist',
+        album: 'Unknown Album',
+        duration: 0,
+        codec: path.extname(filePath).slice(1).toUpperCase(),
+        sampleRate: 44100,
+        bitsPerSample: 16,
+        bitrate: null,
+        lossless: false,
+        cover: null
+      });
+    }
+  }
+  return { folderPath, tracks };
+}
+
+ipcMain.handle('select-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory'],
+    title: 'Select Music Folder (FLAC, WAV, ALAC, MP3, etc.)'
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return scanMusicFolder(result.filePaths[0]);
+});
+
+ipcMain.handle('scan-folder', async (_event, folderPath) => {
+  return scanMusicFolder(folderPath);
+});
+
+function cleanQuery(str) {
+  return (str || '')
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
+    .replace(/\b(feat\.|ft\.|official|audio|video|remastered|flac|hd|hq)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+ipcMain.handle('get-lyrics', async (_event, { filePath, title, artist, album, duration }) => {
+  // 1. Check for local .lrc file next to the audio file
+  if (filePath) {
+    const lrcPath = filePath.replace(/\.[^/.]+$/, '.lrc');
+    if (fs.existsSync(lrcPath)) {
+      try {
+        const content = fs.readFileSync(lrcPath, 'utf-8');
+        return { source: 'local', synced: content, plain: null };
+      } catch (_) {}
+    }
+  }
+
+  const cleanTitle = cleanQuery(title);
+  const cleanArtist = artist === 'Unknown Artist' ? '' : cleanQuery(artist);
+
+  // 2. Exact match on lrclib.net
+  try {
+    const params = new URLSearchParams({
+      track_name: cleanTitle,
+      artist_name: cleanArtist,
+      album_name: album === 'Unknown Album' ? '' : (album || ''),
+      duration: duration ? String(Math.round(duration)) : ''
+    });
+    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.syncedLyrics || data.plainLyrics) {
+        return { source: 'online', synced: data.syncedLyrics || null, plain: data.plainLyrics || null };
+      }
+    }
+  } catch (_) {}
+
+  // 3. Fuzzy search on lrclib.net
+  try {
+    const q = `${cleanArtist} ${cleanTitle}`.trim();
+    const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+    if (res.ok) {
+      const list = await res.json();
+      if (Array.isArray(list) && list.length > 0) {
+        const best = list.find(item => item.syncedLyrics) || list.find(item => item.plainLyrics) || list[0];
+        if (best.syncedLyrics || best.plainLyrics) {
+          return { source: 'online', synced: best.syncedLyrics || null, plain: best.plainLyrics || null };
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 4. Fallback to lyrics.ovh
+  if (cleanArtist && cleanTitle) {
+    try {
+      const res = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(cleanArtist)}/${encodeURIComponent(cleanTitle)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.lyrics) {
+          return { source: 'online', synced: null, plain: data.lyrics };
+        }
+      }
+    } catch (_) {}
+  }
+
+  return { source: 'none', synced: null, plain: null };
+});
+
+// Discord Rich Presence (RPC)
+let rpcClient = null;
+let rpcReady = false;
+const DISCORD_CLIENT_ID = '1585683726338363404';
+
+function initDiscordRPC() {
+  try {
+    const DiscordRPC = require('discord-rpc');
+    DiscordRPC.register(DISCORD_CLIENT_ID);
+    rpcClient = new DiscordRPC.Client({ transport: 'ipc' });
+    rpcClient.on('ready', () => { rpcReady = true; });
+    rpcClient.on('disconnected', () => {
+      rpcReady = false;
+      setTimeout(initDiscordRPC, 10000);
+    });
+    rpcClient.login({ clientId: DISCORD_CLIENT_ID }).catch(() => {
+      rpcReady = false;
+      setTimeout(initDiscordRPC, 10000);
+    });
+  } catch (_) {
+    rpcReady = false;
+  }
+}
+
+app.whenReady().then(() => {
+  initDiscordRPC();
+});
+
+ipcMain.on('update-discord-rpc', (_event, { title, artist, album, duration, currentTime, playing }) => {
+  if (!rpcClient || !rpcReady) return;
+  try {
+    if (!playing) {
+      rpcClient.clearActivity().catch(() => {});
+      return;
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const startTimestamp = now - Math.floor(currentTime || 0);
+    const endTimestamp = duration ? startTimestamp + Math.floor(duration) : undefined;
+    rpcClient.setActivity({
+      details: title || 'Listening to Music',
+      state: `by ${artist || 'Unknown Artist'}${album ? ` — ${album}` : ''}`,
+      startTimestamp,
+      endTimestamp,
+      largeImageText: 'PastLives Lossless',
+      instance: false
+    }).catch((err) => { console.error('RPC setActivity error:', err); });
+  } catch (_) {}
+});

@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PastLives — Lossless Audio Player</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <div class="app-shell">
+    <!-- Custom Titlebar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <div class="brand-logo" style="background:#fff;padding:2px;overflow:hidden;">
+          <img src="logo.png" alt="PastLives" style="width:100%;height:100%;object-fit:contain;border-radius:6px;" />
+        </div>
+        <span class="brand-name">PASTLIVES</span>
+        <span class="brand-tag">HI-RES</span>
+      </div>
+      <div class="titlebar-center">
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="Search tracks, artists, albums..." />
+          <div id="search-dropdown" class="search-dropdown hidden"></div>
+        </div>
+      </div>
+      <div class="titlebar-controls">
+        <button id="btn-min" class="win-btn" title="Minimize">&#8211;</button>
+        <button id="btn-max" class="win-btn" title="Maximize">&#9633;</button>
+        <button id="btn-close" class="win-btn close" title="Close">&#10005;</button>
+      </div>
+    </header>
+
+    <div class="main-body">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-top">
+          <button id="btn-toggle-sidebar" class="collapse-btn" title="Collapse / Expand Sidebar">&#9776;</button>
+          <button id="btn-add-folder" class="add-folder-btn" title="Add Music Folder">
+            <span>+</span> <span class="nav-label">Add Folder</span>
+          </button>
+        </div>
+        <nav class="nav-menu">
+          <button class="nav-item active" data-view="home" title="Home"><span class="nav-icon">&#127968;</span><span class="nav-label">Home</span></button>
+          <button class="nav-item" data-view="now-playing" title="Now Playing"><span class="nav-icon">&#9835;</span><span class="nav-label">Now Playing</span></button>
+          <button class="nav-item" data-view="albums" title="Albums"><span class="nav-icon">&#9673;</span><span class="nav-label">Albums</span> <span id="album-count" class="badge nav-label">0</span></button>
+          <button class="nav-item" data-view="library" title="All Tracks"><span class="nav-icon">&#9776;</span><span class="nav-label">All Tracks</span> <span id="track-count" class="badge nav-label">0</span></button>
+          <button class="nav-item" data-view="lyrics" title="Lyrics"><span class="nav-icon">&#128172;</span><span class="nav-label">Lyrics</span> <span id="lyrics-badge" class="badge nav-label">OFF</span></button>
+          <button class="nav-item" data-view="equalizer" title="Equalizer & DSP"><span class="nav-icon">&#9881;</span><span class="nav-label">Equalizer</span></button>
+          <button class="nav-item" data-view="customize" title="Customize"><span class="nav-icon">&#10024;</span><span class="nav-label">Customize</span></button>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="dsp-status">
+            <span class="dot" id="eq-dot"></span>
+            <span id="eq-status-text">DSP: Flat</span>
+          </div>
+          <div class="audio-engine-info">WebAudio 32-bit Float</div>
+        </div>
+      </aside>
+
+      <!-- Content Area -->
+      <main class="content">
+        <!-- Home / Front Page View -->
+        <section id="view-home" class="view active">
+          <div class="library-header">
+            <div>
+              <h2>Home</h2>
+              <span id="home-greeting" class="folder-label">Good evening</span>
+            </div>
+            <div class="view-switch">
+              <button id="btn-home-play" class="add-folder-btn" style="padding:8px 16px;font-size:12.5px;">&#9654; Play All</button>
+              <button id="btn-home-shuffle" class="eq-toggle active" style="padding:8px 16px;font-size:12.5px;">&#128256; Shuffle All</button>
+            </div>
+          </div>
+          <div class="home-sections">
+            <div class="spotlight-row">
+              <div id="spotlight-card" class="spotlight-card">
+                <div class="spotlight-tag">FEATURED SPOTLIGHT</div>
+                <div id="spotlight-artist" class="spotlight-sub">Your Library</div>
+                <h1 id="spotlight-title">Lossless Essentials</h1>
+                <div class="spotlight-actions">
+                  <button id="btn-spotlight-play" class="spotlight-btn primary">&#9654; Listen Now</button>
+                  <button id="btn-spotlight-shuffle" class="spotlight-btn">&#128256; Shuffle</button>
+                </div>
+              </div>
+              <div id="discovery-card" class="discovery-card">
+                <div class="discovery-title">Discovery Station</div>
+                <div class="discovery-sub">Fresh tracks from your library</div>
+              </div>
+            </div>
+
+            <div class="home-block">
+              <h3>Recently Played</h3>
+              <div id="home-recent" class="home-cards"></div>
+            </div>
+
+            <div class="home-block">
+              <h3>Made for You</h3>
+              <div class="mix-row">
+                <div class="mix-card mix-1" id="mix-favorites"><div class="mix-name">Favorites<br/>Mix</div><div class="mix-sub">Most played tracks</div></div>
+                <div class="mix-card mix-2" id="mix-new"><div class="mix-name">New Music<br/>Mix</div><div class="mix-sub">Recently added</div></div>
+                <div class="mix-card mix-3" id="mix-discovery"><div class="mix-name">Discovery<br/>Station</div><div class="mix-sub">Shuffled picks</div></div>
+                <div class="mix-card mix-4" id="mix-chill"><div class="mix-name">Lossless<br/>Mix</div><div class="mix-sub">Hi-Res &amp; FLAC</div></div>
+              </div>
+            </div>
+
+            <div class="home-block">
+              <h3>Folders in Music Library</h3>
+              <div id="home-folders" class="home-cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Now Playing View -->
+        <section id="view-now-playing" class="view">
+          <div class="now-playing-grid">
+            <div class="art-column">
+              <div class="album-art-wrapper">
+                <img id="np-art" src="" alt="" class="hidden" />
+                <div id="np-art-placeholder" class="art-placeholder">
+                  <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.4">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </div>
+              </div>
+              <div class="hires-badge" id="np-hires">NO TRACK LOADED</div>
+            </div>
+
+            <div class="info-column">
+              <div class="track-meta">
+                <h1 id="np-title">Select a Music Folder</h1>
+                <p id="np-artist" class="artist">Click "+ Add Music Folder" to load your FLAC / WAV / MP3 library</p>
+                <p id="np-album" class="album"></p>
+              </div>
+
+              <div class="visualizer-card">
+                <canvas id="visualizer" width="520" height="84"></canvas>
+              </div>
+
+              <div class="progress-section">
+                <span id="time-current">0:00</span>
+                <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+                <span id="time-total">0:00</span>
+              </div>
+
+              <div class="transport-controls">
+                <button id="btn-shuffle" class="ctrl-btn" title="Shuffle">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line>
+                    <polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line>
+                    <line x1="4" y1="4" x2="9" y2="9"></line>
+                  </svg>
+                </button>
+                <button id="btn-prev" class="ctrl-btn" title="Previous">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                    <polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect>
+                  </svg>
+                </button>
+                <button id="btn-play" class="play-btn" title="Play / Pause">
+                  <svg id="icon-play" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                  <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>
+                  </svg>
+                </button>
+                <button id="btn-next" class="ctrl-btn" title="Next">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                    <polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect>
+                  </svg>
+                </button>
+                <button id="btn-repeat" class="ctrl-btn" title="Repeat">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                    <polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                  </svg>
+                </button>
+                <div class="volume-control">
+                  <span class="vol-icon">&#128266;</span>
+                  <input type="range" id="volume-bar" min="0" max="1" step="0.01" value="0.85" />
+                  <button id="btn-queue" class="ctrl-btn" title="Playing Next Queue">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
+                      <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                  </button>
+                  <button id="btn-mini-mode" class="ctrl-btn" title="Compact MiniPlayer Mode">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="12" width="12" height="8" rx="2"></rect><path d="M14 4h6v6"></path><line x1="20" y1="4" x2="12" y2="12"></line>
+                    </svg>
+                  </button>
+                  <button id="btn-fullscreen" class="ctrl-btn" title="Full Screen Mode">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+                      <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Albums View -->
+        <section id="view-albums" class="view">
+          <div class="library-header">
+            <div>
+              <h2>Albums</h2>
+              <span id="albums-label" class="folder-label">0 albums</span>
+            </div>
+          </div>
+          <div id="albums-flow" class="albums-flow">
+            <div class="flow-stage-wrap">
+              <button id="flow-prev" class="flow-arrow" title="Previous Album">&#8249;</button>
+              <div id="flow-track" class="flow-track"></div>
+              <button id="flow-next" class="flow-arrow" title="Next Album">&#8250;</button>
+            </div>
+            <div class="flow-selected-info">
+              <h3 id="flow-sel-title">Select an Album</h3>
+              <p id="flow-sel-sub" class="folder-label"></p>
+              <div class="spotlight-actions" style="justify-content:center;margin-top:10px;">
+                <button id="flow-sel-play" class="spotlight-btn primary">&#9654; Play</button>
+                <button id="flow-sel-shuffle" class="spotlight-btn">&#128256; Shuffle</button>
+              </div>
+            </div>
+          </div>
+          <h3 class="all-albums-heading">All Albums</h3>
+          <div id="albums-grid" class="albums-grid"></div>
+        </section>
+
+        <!-- Album Detail View -->
+        <section id="view-album-detail" class="view">
+          <div class="library-header">
+            <button id="btn-back-albums" class="spotlight-btn">&#8592; Back to Albums</button>
+          </div>
+          <div class="album-detail-hero">
+            <img id="ad-art" src="" alt="" class="ad-art" />
+            <div class="ad-meta">
+              <h1 id="ad-title">Album Title</h1>
+              <p id="ad-artist" class="artist">Artist</p>
+              <div class="spotlight-actions" style="margin-top:14px;">
+                <button id="ad-play" class="spotlight-btn primary">&#9654; Play Album</button>
+                <button id="ad-shuffle" class="spotlight-btn">&#128256; Shuffle</button>
+              </div>
+            </div>
+          </div>
+          <div id="ad-track-list" class="track-list" style="margin-top:18px;"></div>
+        </section>
+
+        <!-- Library View -->
+        <section id="view-library" class="view">
+          <div class="library-header">
+            <div>
+              <h2>Music Library</h2>
+              <span id="library-folder-label" class="folder-label">No folder selected</span>
+            </div>
+            <button id="btn-shuffle-all" class="add-folder-btn" style="padding:8px 16px;font-size:12.5px;">&#128256; Shuffle All</button>
+          </div>
+          <div class="track-list-header">
+            <span>#</span>
+            <span>Title / Artist</span>
+            <span>Album</span>
+            <span>Format</span>
+            <span>Time</span>
+          </div>
+          <div id="track-list" class="track-list"></div>
+        </section>
+
+        <!-- Equalizer View -->
+        <section id="view-equalizer" class="view">
+          <div class="eq-header">
+            <div>
+              <h2>10-Band Graphic Equalizer</h2>
+              <p class="eq-sub">Real-time 32-bit float WebAudio DSP</p>
+            </div>
+            <div class="eq-actions">
+              <select id="eq-preset">
+                <option value="flat">Flat</option>
+                <option value="bass">Bass Boost</option>
+                <option value="rock">Rock</option>
+                <option value="electronic">Electronic</option>
+                <option value="vocal">Vocal</option>
+                <option value="hires">Hi-Res Clarity</option>
+              </select>
+              <button id="btn-eq-toggle" class="eq-toggle active">EQ ON</button>
+            </div>
+          </div>
+
+          <div class="eq-panel">
+            <div class="eq-band preamp-band">
+              <span class="eq-db" id="preamp-val">0 dB</span>
+              <input type="range" class="eq-slider" id="preamp-slider" min="-12" max="12" step="0.5" value="0" orient="vertical" />
+              <span class="eq-freq">PREAMP</span>
+            </div>
+            <div class="eq-divider"></div>
+            <div id="eq-bands" class="eq-bands"></div>
+          </div>
+        </section>
+
+        <!-- Lyrics View -->
+        <section id="view-lyrics" class="view">
+          <div class="library-header">
+            <h2>Synced Lyrics</h2>
+            <span id="lyrics-source" class="folder-label">Play a track to load lyrics</span>
+          </div>
+          <div id="lyrics-container" class="lyrics-container">
+            <p class="lyrics-empty">No lyrics loaded yet.</p>
+          </div>
+        </section>
+
+        <!-- Customize View -->
+        <section id="view-customize" class="view">
+          <div class="library-header">
+            <h2>Customize Appearance</h2>
+            <span class="folder-label">Personalize your Poweramp Desktop</span>
+          </div>
+          <div class="customize-grid">
+            <div class="custom-card">
+              <h3>Accent Theme</h3>
+              <p class="eq-sub">Changes glow, active highlights, and visualizer</p>
+              <div class="swatch-row">
+                <button class="swatch active" data-accent="#ff7a18" data-accent2="#ffb347" style="background:#ff7a18" title="Poweramp Orange"></button>
+                <button class="swatch" data-accent="#00e5ff" data-accent2="#70f3ff" style="background:#00e5ff" title="Neon Cyan"></button>
+                <button class="swatch" data-accent="#22c55e" data-accent2="#86efac" style="background:#22c55e" title="Emerald"></button>
+                <button class="swatch" data-accent="#a855f7" data-accent2="#d8b4fe" style="background:#a855f7" title="Violet"></button>
+                <button class="swatch" data-accent="#f43f5e" data-accent2="#fda4af" style="background:#f43f5e" title="Rose"></button>
+              </div>
+            </div>
+            <div class="custom-card">
+              <h3>Visualizer Style</h3>
+              <p class="eq-sub">Real-time audio spectrum rendering</p>
+              <select id="viz-style" class="custom-select">
+                <option value="bars">Spectrum Bars</option>
+                <option value="wave">Smooth Waveform</option>
+                <option value="glow">Ambient Glow</option>
+              </select>
+            </div>
+            <div class="custom-card">
+              <h3>App Theme</h3>
+              <p class="eq-sub">Background &amp; surface aesthetic</p>
+              <select id="theme-style" class="custom-select">
+                <option value="dark">Poweramp Dark</option>
+                <option value="amoled">AMOLED Pure Black</option>
+                <option value="midnight">Midnight Glass</option>
+                <option value="vinyl">Warm Vinyl</option>
+              </select>
+            </div>
+            <div class="custom-card">
+              <h3>Lyrics Animation</h3>
+              <p class="eq-sub">How active lyrics appear</p>
+              <select id="lyrics-style" class="custom-select">
+                <option value="ios">iOS Message Bubble</option>
+                <option value="apple">Apple Music Blur</option>
+                <option value="karaoke">Karaoke Gradient</option>
+                <option value="minimal">Minimalist Fade</option>
+                <option value="classic">Classic Glow</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Playing Next Queue Drawer -->
+      <aside id="queue-drawer" class="queue-drawer hidden">
+        <div class="queue-header">
+          <h3>Playing Next</h3>
+          <button id="btn-close-queue" class="win-btn" title="Close Queue">&#10005;</button>
+        </div>
+        <div id="queue-list" class="queue-list"></div>
+      </aside>
+    </div>
+
+    <!-- Centered Bottom Now Playing Bar -->
+    <footer id="mini-player" class="mini-player hidden">
+      <div class="mini-info" id="mini-open-np">
+        <img id="mini-art" src="" alt="" class="hidden" />
+        <div class="mini-text">
+          <div id="mini-title" class="mini-title">No Track</div>
+          <div id="mini-artist" class="mini-artist">Select a song</div>
+        </div>
+      </div>
+      <div class="mini-controls">
+        <button id="mini-prev" class="ctrl-btn" title="Previous">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect></svg>
+        </button>
+        <button id="mini-play" class="play-btn" style="width:36px;height:36px;" title="Play / Pause">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        </button>
+        <button id="mini-next" class="ctrl-btn" title="Next">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect></svg>
+        </button>
+        <button id="mini-expand" class="ctrl-btn hidden" title="Restore Full Window">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><line x1="21" y1="3" x2="14" y2="10"></line></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Full Screen Mode Overlay -->
+  <div id="fullscreen-overlay" class="fullscreen-overlay hidden">
+    <div id="fs-ambient-bg" class="fs-ambient-bg"></div>
+    <div class="fs-topbar">
+      <div class="fs-brand">
+        <img src="logo.png" alt="" style="width:22px;height:22px;border-radius:6px;background:#fff;padding:1px;" />
+        <span class="brand-name">PASTLIVES</span>
+        <span class="fs-sub">Now Playing</span>
+      </div>
+      <div class="fs-top-actions">
+        <select id="fs-lyrics-style" class="custom-select fs-select" title="Lyrics Theme">
+          <option value="ios">iOS Message Bubble</option>
+          <option value="apple">Apple Music Blur</option>
+          <option value="karaoke">Karaoke Gradient</option>
+          <option value="minimal">Minimalist Fade</option>
+          <option value="classic">Classic Glow</option>
+        </select>
+        <button id="btn-exit-fs" class="fs-exit-btn" title="Exit Full Screen (Esc)">&#10005; Exit</button>
+      </div>
+    </div>
+    <div id="fs-body" class="fs-body centered">
+      <div class="fs-left">
+        <div class="fs-art-wrap">
+          <img id="fs-art" src="" alt="" class="hidden" />
+          <div id="fs-art-placeholder" class="art-placeholder">
+            <svg viewBox="0 0 24 24" width="84" height="84" fill="none" stroke="currentColor" stroke-width="1.3">
+              <circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </div>
+        </div>
+        <div class="fs-meta">
+          <h1 id="fs-title">No Track</h1>
+          <p id="fs-artist"></p>
+          <div class="hires-badge fs-hires" id="fs-hires">LOSSLESS</div>
+        </div>
+        <div class="progress-section fs-progress">
+          <span id="fs-time-current">0:00</span>
+          <input type="range" id="fs-seek-bar" min="0" max="100" value="0" step="0.1" />
+          <span id="fs-time-total">0:00</span>
+        </div>
+        <div class="fs-controls">
+          <button id="fs-prev" class="ctrl-btn" title="Previous">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect></svg>
+          </button>
+          <button id="fs-play" class="play-btn" title="Play / Pause">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </button>
+          <button id="fs-next" class="ctrl-btn" title="Next">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect></svg>
+          </button>
+        </div>
+      </div>
+      <div id="fs-lyrics-panel" class="fs-lyrics-panel hidden">
+        <div id="fs-lyrics-container" class="lyrics-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

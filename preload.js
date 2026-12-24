@@ -1,0 +1,12 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('powerampAPI', {
+  selectFolder: () => ipcRenderer.invoke('select-folder'),
+  scanFolder: (folderPath) => ipcRenderer.invoke('scan-folder', folderPath),
+  getLyrics: (trackInfo) => ipcRenderer.invoke('get-lyrics', trackInfo),
+  updateDiscordRPC: (info) => ipcRenderer.send('update-discord-rpc', info),
+  minimize: () => ipcRenderer.send('window-minimize'),
+  maximize: () => ipcRenderer.send('window-maximize'),
+  close: () => ipcRenderer.send('window-close'),
+  toggleMiniMode: () => ipcRenderer.invoke('toggle-mini-mode')
+});
