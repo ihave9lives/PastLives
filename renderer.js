@@ -158,7 +158,9 @@ function playTrack(index) {
 
   currentIndex = index;
   const t = tracks[index];
-  audio.src = `file:///${t.path.replace(/\\/g, '/')}`;
+  audio.src = window.__IS_RUST_WEBVIEW
+    ? `pastlives://localhost/audio/${encodeURIComponent(t.path)}`
+    : `file:///${t.path.replace(/\\/g, '/')}`;
   audio.volume = parseFloat(document.getElementById('volume-bar').value);
   audio.play();
 
@@ -171,15 +173,31 @@ function playTrack(index) {
   const artImg = document.getElementById('np-art');
   const artPh = document.getElementById('np-art-placeholder');
   const bg = document.getElementById('ambient-bg');
+  const applyCover = (cov) => {
+    if (cov) {
+      artImg.src = cov;
+      artImg.classList.remove('hidden');
+      artPh.classList.add('hidden');
+      bg.style.backgroundImage = `url("${cov}")`;
+      document.getElementById('fs-art').src = cov;
+      document.getElementById('fs-art').classList.remove('hidden');
+      document.getElementById('fs-art-placeholder').classList.add('hidden');
+      document.getElementById('fs-ambient-bg').style.backgroundImage = `url("${cov}")`;
+      document.getElementById('mini-art').src = cov;
+      document.getElementById('mini-art').classList.remove('hidden');
+    } else {
+      artImg.classList.add('hidden');
+      artPh.classList.remove('hidden');
+      bg.style.backgroundImage = '';
+    }
+  };
   if (t.cover) {
-    artImg.src = t.cover;
-    artImg.classList.remove('hidden');
-    artPh.classList.add('hidden');
-    bg.style.backgroundImage = `url("${t.cover}")`;
+    applyCover(t.cover);
   } else {
-    artImg.classList.add('hidden');
-    artPh.classList.remove('hidden');
-    bg.style.backgroundImage = '';
+    applyCover(null);
+    window.powerampAPI.getCover(t.path).then((cov) => {
+      if (cov && tracks[currentIndex] === t) applyCover(cov);
+    });
   }
 
   updatePlayIcon(true);
@@ -788,6 +806,9 @@ function renderHome() {
     const card = document.createElement('div');
     card.className = 'home-card';
     card.innerHTML = `
+      <div class="album-card-art" style="margin-bottom:8px;">
+        ${t.cover ? `<img src="${t.cover}" alt="" />` : `<span style="opacity:.4;font-size:28px">&#9835;</span>`}
+      </div>
       <div class="home-card-title">${t.title}</div>
       <div class="home-card-sub">${subText}</div>
     `;
@@ -797,6 +818,15 @@ function renderHome() {
     };
     return card;
   };
+
+  // Update Spotlight Card with featured track art
+  const spotTrack = tracks.find(t => t.cover) || tracks[0];
+  if (spotTrack) {
+    const spotCard = document.getElementById('spotlight-card');
+    if (spotTrack.cover) spotCard.style.backgroundImage = `url("${spotTrack.cover}")`;
+    document.getElementById('spotlight-artist').textContent = spotTrack.artist;
+    document.getElementById('spotlight-title').textContent = `${spotTrack.album || spotTrack.title} & Essentials`;
+  }
 
   recentEl.innerHTML = '';
   const recentTracks = recentPaths.map(p => tracks.find(t => t.path === p)).filter(Boolean);
@@ -823,8 +853,10 @@ function renderHome() {
   const folderMap = new Map();
   tracks.forEach((t, idx) => {
     const f = t.folder || 'Root';
-    if (!folderMap.has(f)) folderMap.set(f, { name: f, count: 0, firstIdx: idx });
-    folderMap.get(f).count++;
+    if (!folderMap.has(f)) folderMap.set(f, { name: f, count: 0, firstIdx: idx, cover: t.cover });
+    const entry = folderMap.get(f);
+    entry.count++;
+    if (!entry.cover && t.cover) entry.cover = t.cover;
   });
   if (folderMap.size === 0) {
     foldersEl.innerHTML = '<div class="home-card-sub">Add a music folder to see subfolders.</div>';
@@ -833,7 +865,10 @@ function renderHome() {
       const card = document.createElement('div');
       card.className = 'home-card';
       card.innerHTML = `
-        <div class="home-card-title">&#128193; ${f.name}</div>
+        <div class="album-card-art" style="margin-bottom:8px;">
+          ${f.cover ? `<img src="${f.cover}" alt="" />` : `<span style="opacity:.4;font-size:28px">&#128193;</span>`}
+        </div>
+        <div class="home-card-title">${f.name}</div>
         <div class="home-card-sub">${f.count} tracks</div>
       `;
       card.onclick = () => {

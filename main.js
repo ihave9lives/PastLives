@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -88,6 +88,7 @@ async function scanMusicFolder(folderPath) {
   const files = walkDir(folderPath);
   const mm = await import('music-metadata');
   const tracks = [];
+  const seenCovers = new Set();
 
   for (const filePath of files) {
     try {
@@ -95,8 +96,15 @@ async function scanMusicFolder(folderPath) {
       const { common, format } = metadata;
       let cover = null;
       if (common.picture && common.picture.length > 0) {
-        const pic = common.picture[0];
-        cover = `data:${pic.format};base64,${Buffer.from(pic.data).toString('base64')}`;
+        const key = `${common.album || ''}|${common.artist || ''}`;
+        if (!seenCovers.has(key)) {
+          seenCovers.add(key);
+          const pic = common.picture[0];
+          try {
+            const thumb = nativeImage.createFromBuffer(Buffer.from(pic.data)).resize({ width: 260, height: 260, quality: 'better' }).toJPEG(82);
+            cover = `data:image/jpeg;base64,${thumb.toString('base64')}`;
+          } catch (_) {}
+        }
       }
       tracks.push({
         path: filePath,
@@ -134,17 +142,41 @@ async function scanMusicFolder(folderPath) {
   return { folderPath, tracks };
 }
 
+const CACHE_FILE = path.join(__dirname, 'library-cache.json');
+
 ipcMain.handle('select-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openDirectory'],
     title: 'Select Music Folder (FLAC, WAV, ALAC, MP3, etc.)'
   });
   if (result.canceled || result.filePaths.length === 0) return null;
-  return scanMusicFolder(result.filePaths[0]);
+  const data = await scanMusicFolder(result.filePaths[0]);
+  try { fs.writeFileSync(CACHE_FILE, JSON.stringify(data)); } catch (_) {}
+  return data;
 });
 
 ipcMain.handle('scan-folder', async (_event, folderPath) => {
-  return scanMusicFolder(folderPath);
+  try {
+    if (fs.existsSync(CACHE_FILE)) {
+      const cached = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'));
+      if (cached && cached.folderPath === folderPath) return cached;
+    }
+  } catch (_) {}
+  const data = await scanMusicFolder(folderPath);
+  try { fs.writeFileSync(CACHE_FILE, JSON.stringify(data)); } catch (_) {}
+  return data;
+});
+
+ipcMain.handle('get-cover', async (_event, filePath) => {
+  try {
+    const mm = await import('music-metadata');
+    const meta = await mm.parseFile(filePath, { duration: false });
+    if (meta.common.picture && meta.common.picture.length > 0) {
+      const pic = meta.common.picture[0];
+      return `data:${pic.format};base64,${Buffer.from(pic.data).toString('base64')}`;
+    }
+  } catch (_) {}
+  return null;
 });
 
 function cleanQuery(str) {
