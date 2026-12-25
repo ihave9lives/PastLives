@@ -5,7 +5,29 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-packager . PowerampDesktop --platform=win32 --arch=x64 --out=dist --overwrite"
+    "build": "electron-packager . PowerampDesktop --platform=win32 --arch=x64 --out=dist --overwrite",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.ihave9lives.pastlives",
+    "productName": "PastLives",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "styles.css",
+      "renderer.js",
+      "logo.png",
+      "logo.ico"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "keywords": [],
   "author": "",
@@ -13,6 +35,7 @@
   "type": "commonjs",
   "devDependencies": {
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "electron-packager": "^17.1.2"
   },
   "dependencies": {

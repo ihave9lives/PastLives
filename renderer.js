@@ -80,6 +80,13 @@ function loadFolderResult(res) {
   renderAlbums();
   renderAlbumFlow();
   renderHome();
+
+  // Load last played song (paused at 0:00, ready to play or shuffle)
+  const lastPath = localStorage.getItem('poweramp_last_song_path');
+  if (lastPath && currentIndex === -1) {
+    const idx = tracks.findIndex(t => t.path === lastPath);
+    if (idx >= 0) loadTrackPaused(idx);
+  }
 }
 
 // Add Music Folder
@@ -151,6 +158,34 @@ function renderLibrary() {
   });
 }
 
+function loadTrackPaused(index) {
+  if (index < 0 || index >= tracks.length) return;
+  currentIndex = index;
+  const t = tracks[index];
+  audio.src = window.__IS_RUST_WEBVIEW
+    ? `http://127.0.0.1:45821/audio?path=${encodeURIComponent(t.path)}`
+    : `file:///${t.path.replace(/\\/g, '/')}`;
+  audio.volume = parseFloat(document.getElementById('volume-bar').value);
+  document.getElementById('np-title').textContent = t.title;
+  document.getElementById('np-artist').textContent = t.artist;
+  document.getElementById('np-album').textContent = t.album;
+  const sr = (t.sampleRate / 1000).toFixed(1).replace('.0', '');
+  document.getElementById('np-hires').textContent = `${t.codec} • ${sr} kHz / ${t.bitsPerSample}-bit`;
+  document.getElementById('mini-player').classList.remove('hidden');
+  document.getElementById('mini-title').textContent = t.title;
+  document.getElementById('mini-artist').textContent = t.artist;
+  updatePlayIcon(false);
+  renderQueue();
+  if (t.cover) {
+    document.getElementById('np-art').src = t.cover;
+    document.getElementById('np-art').classList.remove('hidden');
+    document.getElementById('np-art-placeholder').classList.add('hidden');
+    document.getElementById('ambient-bg').style.backgroundImage = `url("${t.cover}")`;
+    document.getElementById('mini-art').src = t.cover;
+    document.getElementById('mini-art').classList.remove('hidden');
+  }
+}
+
 function playTrack(index) {
   if (index < 0 || index >= tracks.length) return;
   initAudioEngine();
@@ -158,6 +193,7 @@ function playTrack(index) {
 
   currentIndex = index;
   const t = tracks[index];
+  localStorage.setItem('poweramp_last_song_path', t.path);
   audio.src = window.__IS_RUST_WEBVIEW
     ? `pastlives://localhost/audio/${encodeURIComponent(t.path)}`
     : `file:///${t.path.replace(/\\/g, '/')}`;
@@ -190,6 +226,7 @@ function playTrack(index) {
       artPh.classList.remove('hidden');
       bg.style.backgroundImage = '';
     }
+    updateMediaSession(t, cov);
   };
   if (t.cover) {
     applyCover(t.cover);
@@ -1231,3 +1268,33 @@ function attachTilt(el) {
 
 attachTilt(document.querySelector('.album-art-wrapper'));
 attachTilt(document.querySelector('.fs-art-wrap'));
+
+// Windows Media Session API (Game Bar, Media Keys, Lock Screen, Controller)
+function updateMediaSession(t, cov) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t.title || 'Unknown Track',
+    artist: t.artist || 'Unknown Artist',
+    album: t.album || 'PastLives',
+    artwork: cov ? [{ src: cov, sizes: '260x260', type: 'image/jpeg' }] : []
+  });
+}
+
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', () => document.getElementById('btn-play').click());
+  navigator.mediaSession.setActionHandler('pause', () => document.getElementById('btn-play').click());
+  navigator.mediaSession.setActionHandler('previoustrack', () => document.getElementById('btn-prev').click());
+  navigator.mediaSession.setActionHandler('nexttrack', () => document.getElementById('btn-next').click());
+  navigator.mediaSession.setActionHandler('seekto', (details) => {
+    if (details.seekTime != null && audio.duration) audio.currentTime = details.seekTime;
+  });
+}
+
+// Windows Taskbar Thumbnail Toolbar Actions
+if (window.powerampAPI?.onMediaAction) {
+  window.powerampAPI.onMediaAction((action) => {
+    if (action === 'prev') document.getElementById('btn-prev').click();
+    else if (action === 'play') document.getElementById('btn-play').click();
+    else if (action === 'next') document.getElementById('btn-next').click();
+  });
+}

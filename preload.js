@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('powerampAPI', {
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),
-  toggleMiniMode: () => ipcRenderer.invoke('toggle-mini-mode')
+  toggleMiniMode: () => ipcRenderer.invoke('toggle-mini-mode'),
+  onMediaAction: (cb) => ipcRenderer.on('media-action', (_e, action) => cb(action))
 });

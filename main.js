@@ -25,6 +25,12 @@ function createWindow() {
   });
 
   mainWindow.loadFile('index.html');
+
+  mainWindow.setThumbarButtons([
+    { tooltip: 'Previous', icon: nativeImage.createFromPath(path.join(__dirname, 'icons/prev.png')), click: () => mainWindow?.webContents.send('media-action', 'prev') },
+    { tooltip: 'Play / Pause', icon: nativeImage.createFromPath(path.join(__dirname, 'icons/play.png')), click: () => mainWindow?.webContents.send('media-action', 'play') },
+    { tooltip: 'Next', icon: nativeImage.createFromPath(path.join(__dirname, 'icons/next.png')), click: () => mainWindow?.webContents.send('media-action', 'next') }
+  ]);
 }
 
 app.whenReady().then(() => {
@@ -253,24 +259,32 @@ ipcMain.handle('get-lyrics', async (_event, { filePath, title, artist, album, du
 // Discord Rich Presence (RPC)
 let rpcClient = null;
 let rpcReady = false;
+let lastRpcPayload = null;
 const DISCORD_CLIENT_ID = '1585683726338363404';
 
 function initDiscordRPC() {
+  if (rpcReady) return;
   try {
     const DiscordRPC = require('discord-rpc');
     DiscordRPC.register(DISCORD_CLIENT_ID);
     rpcClient = new DiscordRPC.Client({ transport: 'ipc' });
-    rpcClient.on('ready', () => { rpcReady = true; });
+    rpcClient.on('ready', () => {
+      rpcReady = true;
+      if (lastRpcPayload && lastRpcPayload.playing) {
+        applyDiscordActivity(lastRpcPayload);
+      }
+    });
     rpcClient.on('disconnected', () => {
       rpcReady = false;
-      setTimeout(initDiscordRPC, 10000);
+      setTimeout(initDiscordRPC, 5000);
     });
     rpcClient.login({ clientId: DISCORD_CLIENT_ID }).catch(() => {
       rpcReady = false;
-      setTimeout(initDiscordRPC, 10000);
+      setTimeout(initDiscordRPC, 5000);
     });
   } catch (_) {
     rpcReady = false;
+    setTimeout(initDiscordRPC, 5000);
   }
 }
 
@@ -278,23 +292,60 @@ app.whenReady().then(() => {
   initDiscordRPC();
 });
 
-ipcMain.on('update-discord-rpc', (_event, { title, artist, album, duration, currentTime, playing }) => {
+async function fetchAlbumArtUrl(title, artist, album) {
+  try {
+    const cleanT = cleanQuery(title);
+    const cleanA = artist && artist !== 'Unknown Artist' ? cleanQuery(artist) : '';
+    const q = `${cleanA} ${cleanT}`.trim();
+    if (!q) return null;
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=5`);
+    if (res.ok) {
+      const data = await res.json();
+      const results = data.results || [];
+      const albLower = (album || '').toLowerCase();
+      const artLower = cleanA.toLowerCase();
+      const best = results.find(r =>
+        (artLower && (r.artistName || '').toLowerCase().includes(artLower)) ||
+        (albLower && (r.collectionName || '').toLowerCase().includes(albLower))
+      ) || results[0];
+      if (best && best.artworkUrl100) {
+        return best.artworkUrl100.replace('100x100', '512x512');
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function applyDiscordActivity({ title, artist, album, duration, currentTime, playing }) {
   if (!rpcClient || !rpcReady) return;
   try {
     if (!playing) {
-      rpcClient.clearActivity().catch(() => {});
+      await rpcClient.clearActivity().catch(() => {});
       return;
     }
     const now = Math.floor(Date.now() / 1000);
     const startTimestamp = now - Math.floor(currentTime || 0);
-    const endTimestamp = duration ? startTimestamp + Math.floor(duration) : undefined;
-    rpcClient.setActivity({
-      details: title || 'Listening to Music',
-      state: `by ${artist || 'Unknown Artist'}${album ? ` — ${album}` : ''}`,
+    const endTimestamp = duration && duration > 0 ? startTimestamp + Math.floor(duration) : undefined;
+    const artUrl = await fetchAlbumArtUrl(title, artist, album);
+    const activity = {
+      details: `🎵 ${title || 'Unknown Track'}`,
+      state: `${artist || 'Unknown Artist'}${album && album !== 'Unknown Album' ? ` • ${album}` : ''}`,
       startTimestamp,
       endTimestamp,
-      largeImageText: 'PastLives Lossless',
       instance: false
-    }).catch((err) => { console.error('RPC setActivity error:', err); });
-  } catch (_) {}
+    };
+    if (artUrl) {
+      activity.largeImageKey = artUrl;
+      activity.largeImageText = album && album !== 'Unknown Album' ? album : (title || '');
+    }
+    await rpcClient.setActivity(activity);
+  } catch (_) {
+    rpcReady = false;
+    setTimeout(initDiscordRPC, 5000);
+  }
+}
+
+ipcMain.on('update-discord-rpc', (_event, payload) => {
+  lastRpcPayload = payload;
+  applyDiscordActivity(payload);
 });
