@@ -95,14 +95,30 @@ document.getElementById('btn-add-folder').onclick = async () => {
   loadFolderResult(res);
 };
 
-// Auto-load remembered folder on startup
+// Auto-load remembered folder on startup + silent background rescan for new songs
 (async () => {
   const savedFolder = localStorage.getItem('poweramp_last_folder');
   if (savedFolder) {
     const res = await window.powerampAPI.scanFolder(savedFolder);
     loadFolderResult(res);
+    // Silent background rescan to pick up newly added songs
+    window.powerampAPI.rescanFolder(savedFolder).then((fresh) => {
+      if (fresh && fresh.tracks && fresh.tracks.length !== tracks.length) {
+        loadFolderResult(fresh);
+      }
+    });
   }
 })();
+
+document.getElementById('btn-rescan').onclick = async (e) => {
+  const savedFolder = localStorage.getItem('poweramp_last_folder');
+  if (!savedFolder) return;
+  const btn = e.currentTarget;
+  btn.textContent = 'Scanning...';
+  const fresh = await window.powerampAPI.rescanFolder(savedFolder);
+  loadFolderResult(fresh);
+  btn.innerHTML = '&#128260; Rescan';
+};
 
 // Collapsible Sidebar
 document.getElementById('btn-toggle-sidebar').onclick = () => {

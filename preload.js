@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('powerampAPI', {
   selectFolder: () => ipcRenderer.invoke('select-folder'),
   scanFolder: (folderPath) => ipcRenderer.invoke('scan-folder', folderPath),
+  rescanFolder: (folderPath) => ipcRenderer.invoke('rescan-folder', folderPath),
   getCover: (filePath) => ipcRenderer.invoke('get-cover', filePath),
   getLyrics: (trackInfo) => ipcRenderer.invoke('get-lyrics', trackInfo),
   updateDiscordRPC: (info) => ipcRenderer.send('update-discord-rpc', info),

@@ -173,6 +173,12 @@ ipcMain.handle('scan-folder', async (_event, folderPath) => {
   return data;
 });
 
+ipcMain.handle('rescan-folder', async (_event, folderPath) => {
+  const data = await scanMusicFolder(folderPath);
+  try { fs.writeFileSync(CACHE_FILE, JSON.stringify(data)); } catch (_) {}
+  return data;
+});
+
 ipcMain.handle('get-cover', async (_event, filePath) => {
   try {
     const mm = await import('music-metadata');
