@@ -1826,3 +1826,14 @@ body.lyrics-ios .lyric-line.active {
   0% { opacity: 0.2; transform: translateY(8px) scale(0.94); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* Gentle Floating / Swaying Motion on Active iOS Bubble */
+body.lyrics-ios .lyric-line.active {
+  animation: bubbleFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes bubbleFloat {
+  0%, 100% { transform: scale(1.04) translateY(0px) rotate(0deg); }
+  25% { transform: scale(1.05) translateY(-3px) rotate(-0.6deg); }
+  75% { transform: scale(1.05) translateY(2px) rotate(0.6deg); }
+}
