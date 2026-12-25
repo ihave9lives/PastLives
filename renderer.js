@@ -898,13 +898,18 @@ function renderHome() {
     return card;
   };
 
-  // Update Spotlight Card with featured track art
-  const spotTrack = tracks.find(t => t.cover) || tracks[0];
+  // Update Spotlight & Discovery Cards with featured track art
+  const coverTracks = tracks.filter(t => t.cover);
+  const spotTrack = coverTracks[0] || tracks[0];
   if (spotTrack) {
     const spotCard = document.getElementById('spotlight-card');
     if (spotTrack.cover) spotCard.style.backgroundImage = `url("${spotTrack.cover}")`;
     document.getElementById('spotlight-artist').textContent = spotTrack.artist;
     document.getElementById('spotlight-title').textContent = `${spotTrack.album || spotTrack.title} & Essentials`;
+  }
+  const discTrack = coverTracks[1] || coverTracks[0];
+  if (discTrack && discTrack.cover) {
+    document.getElementById('discovery-card').style.backgroundImage = `url("${discTrack.cover}")`;
   }
 
   recentEl.innerHTML = '';
