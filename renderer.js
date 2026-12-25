@@ -351,6 +351,10 @@ document.getElementById('btn-prev').onclick = () => {
 
 function nextTrack() {
   if (tracks.length === 0) return;
+  if (customQueue.length > 0) {
+    playTrack(customQueue.shift());
+    return;
+  }
   if (isShuffle) {
     playTrack(Math.floor(Math.random() * tracks.length));
   } else {
@@ -1355,3 +1359,48 @@ if (fsVolBar && mainVolBar) {
   }
   requestAnimationFrame(lyricRafLoop);
 })();
+
+// Right-Click Context Menu (Play Now, Play Next, Add to Queue)
+const customQueue = [];
+let ctxTargetIdx = -1;
+const ctxMenu = document.getElementById('context-menu');
+
+function showContextMenu(e, trackIdx) {
+  e.preventDefault();
+  if (trackIdx < 0 || trackIdx >= tracks.length) return;
+  ctxTargetIdx = trackIdx;
+  ctxMenu.style.left = `${Math.min(e.clientX, window.innerWidth - 190)}px`;
+  ctxMenu.style.top = `${Math.min(e.clientY, window.innerHeight - 140)}px`;
+  ctxMenu.classList.remove('hidden');
+}
+
+document.addEventListener('click', () => ctxMenu.classList.add('hidden'));
+
+document.getElementById('ctx-play').onclick = () => {
+  if (ctxTargetIdx >= 0) playTrack(ctxTargetIdx);
+};
+
+document.getElementById('ctx-play-next').onclick = () => {
+  if (ctxTargetIdx >= 0) {
+    customQueue.unshift(ctxTargetIdx);
+    renderQueue();
+  }
+};
+
+document.getElementById('ctx-add-queue').onclick = () => {
+  if (ctxTargetIdx >= 0) {
+    customQueue.push(ctxTargetIdx);
+    renderQueue();
+  }
+};
+
+// Attach right-click to track rows, home cards, and search items
+document.addEventListener('contextmenu', (e) => {
+  const row = e.target.closest('.track-row, .home-card, .queue-item');
+  if (!row) return;
+  const titleEl = row.querySelector('.home-card-title, .queue-title, div > div:first-child');
+  if (!titleEl) return;
+  const titleText = titleEl.textContent.trim();
+  const idx = tracks.findIndex(t => t.title === titleText);
+  if (idx >= 0) showContextMenu(e, idx);
+});
