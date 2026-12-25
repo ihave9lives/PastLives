@@ -497,6 +497,9 @@ async function loadLyricsForTrack(t) {
   const badgeEl = document.getElementById('lyrics-badge');
   parsedLyrics = [];
   activeLyricIndex = -1;
+  container.scrollTop = 0;
+  const fsCont = document.getElementById('fs-lyrics-container');
+  if (fsCont) fsCont.scrollTop = 0;
   container.innerHTML = '<p class="lyrics-empty">Searching for lyrics...</p>';
   sourceEl.textContent = 'Checking local .lrc & online database...';
 
@@ -544,7 +547,7 @@ function decorateLyricEmoji(text) {
 
 function formatLyricWords(text) {
   const words = text.split(' ').map((w, i) =>
-    `<span class="lyric-word" style="animation-delay:${Math.min(i * 45, 450)}ms">${w}</span>`
+    `<span class="lyric-word" style="animation-delay:${Math.min(i * 85, 900)}ms">${w}</span>`
   ).join(' ');
   return decorateLyricEmoji(words);
 }
