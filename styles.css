@@ -1847,3 +1847,62 @@ body.lyrics-ios .lyric-line:nth-child(even) {
   background: rgba(255, 255, 255, 0.03) !important;
   backdrop-filter: blur(28px) saturate(1.4) !important;
 }
+
+/* Sleek Typography & Glassmorphic Seekbars + Buttons */
+body {
+  font-family: 'Segoe UI Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+
+.ctrl-btn {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(12px);
+}
+
+.ctrl-btn:hover, .ctrl-btn.active {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: var(--accent) !important;
+}
+
+.play-btn {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 0 20px var(--accent-glow) !important;
+}
+
+input[type="range"]#seek-bar,
+input[type="range"]#fs-seek-bar,
+input[type="range"]#volume-bar,
+input[type="range"]#fs-volume-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+input[type="range"]#seek-bar::-webkit-slider-thumb,
+input[type="range"]#fs-seek-bar::-webkit-slider-thumb,
+input[type="range"]#volume-bar::-webkit-slider-thumb,
+input[type="range"]#fs-volume-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.7), 0 0 14px var(--accent-glow);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"]#seek-bar::-webkit-slider-thumb:hover,
+input[type="range"]#fs-seek-bar::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
