@@ -1827,13 +1827,23 @@ body.lyrics-ios .lyric-line.active {
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Gentle Floating / Swaying Motion on Active iOS Bubble */
-body.lyrics-ios .lyric-line.active {
-  animation: bubbleFloat 2.4s ease-in-out infinite;
+/* Gentle Floating / Swaying Motion on All iOS Bubbles */
+body.lyrics-ios .lyric-line {
+  animation: bubbleFloat 3.2s ease-in-out infinite;
+}
+
+body.lyrics-ios .lyric-line:nth-child(even) {
+  animation-delay: -1.6s;
 }
 
 @keyframes bubbleFloat {
-  0%, 100% { transform: scale(1.04) translateY(0px) rotate(0deg); }
-  25% { transform: scale(1.05) translateY(-3px) rotate(-0.6deg); }
-  75% { transform: scale(1.05) translateY(2px) rotate(0.6deg); }
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2.5px) rotate(-0.5deg); }
+  75% { transform: translateY(2px) rotate(0.5deg); }
+}
+
+/* Seamless Glass Sidebar matching dynamic album background */
+.sidebar {
+  background: rgba(255, 255, 255, 0.03) !important;
+  backdrop-filter: blur(28px) saturate(1.4) !important;
 }
