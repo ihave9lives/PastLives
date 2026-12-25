@@ -386,7 +386,8 @@ ipcMain.handle('search-autoeq', async (_event, query) => {
   // Group by device name
   const grouped = new Map();
   for (const item of matches.slice(0, 60)) {
-    const parts = item.path.split('/');
+    const clean = item.path.replace(/^\.\//, '');
+    const parts = clean.split('/');
     const source = parts[0] || 'AutoEQ';
     const device = item.name;
     if (!grouped.has(device)) grouped.set(device, []);
@@ -397,9 +398,10 @@ ipcMain.handle('search-autoeq', async (_event, query) => {
 
 ipcMain.handle('fetch-autoeq-preset', async (_event, presetPath) => {
   try {
-    const cleanPath = presetPath.replace(/^\.\//, '');
+    const cleanPath = decodeURIComponent(presetPath).replace(/^\.\//, '');
+    const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
     const fileName = encodeURIComponent(cleanPath.split('/').pop() + ' FixedBandEQ.txt');
-    const url = `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/${cleanPath}/${fileName}`;
+    const url = `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/${encodedPath}/${fileName}`;
     const res = await fetch(url);
     if (res.ok) {
       const txt = await res.text();
