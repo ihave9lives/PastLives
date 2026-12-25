@@ -1494,7 +1494,11 @@ document.getElementById('autoeq-search').addEventListener('keydown', (e) => {
 
 document.getElementById('btn-autoeq-apply').onclick = () => {
   if (!pendingAutoEqPreset) return;
-  const { preamp, bands, name } = pendingAutoEqPreset;
+  applyAutoEqData(pendingAutoEqPreset);
+  localStorage.setItem('poweramp_autoeq_saved', JSON.stringify(pendingAutoEqPreset));
+};
+
+function applyAutoEqData({ preamp, bands, name }) {
   const pSlider = document.getElementById('preamp-slider');
   pSlider.value = preamp;
   pSlider.dispatchEvent(new Event('input'));
@@ -1504,7 +1508,18 @@ document.getElementById('btn-autoeq-apply').onclick = () => {
     if (eqFilters[i] && eqEnabled) eqFilters[i].gain.value = v;
   });
   document.getElementById('eq-status-text').textContent = `DSP: ${name}`;
-};
+  document.getElementById('autoeq-selected-name').textContent = name;
+  document.getElementById('autoeq-preview').classList.remove('hidden');
+  drawEqGraph(bands);
+}
+
+// Restore saved AutoEQ device preset on startup
+(() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('poweramp_autoeq_saved') || 'null');
+    if (saved && saved.bands) applyAutoEqData(saved);
+  } catch (_) {}
+})();
 
 // Live AutoEQ Suggestions Dropdown
 let autoEqDebounce = null;
