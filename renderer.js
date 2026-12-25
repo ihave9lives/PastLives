@@ -1505,3 +1505,46 @@ document.getElementById('btn-autoeq-apply').onclick = () => {
   });
   document.getElementById('eq-status-text').textContent = `DSP: ${name}`;
 };
+
+// Live AutoEQ Suggestions Dropdown
+let autoEqDebounce = null;
+const autoEqInput = document.getElementById('autoeq-search');
+const autoEqDrop = document.getElementById('autoeq-dropdown');
+
+autoEqInput.addEventListener('input', () => {
+  clearTimeout(autoEqDebounce);
+  const q = autoEqInput.value.trim();
+  if (q.length < 2) {
+    autoEqDrop.classList.add('hidden');
+    return;
+  }
+  autoEqDebounce = setTimeout(async () => {
+    const groups = await window.powerampAPI.searchAutoEq(q);
+    autoEqDrop.innerHTML = '';
+    if (!groups || groups.length === 0) {
+      autoEqDrop.classList.add('hidden');
+      return;
+    }
+    groups.slice(0, 8).forEach(g => {
+      const item = document.createElement('div');
+      item.className = 'queue-item';
+      item.innerHTML = `
+        <div class="queue-meta">
+          <div class="queue-title">${g.device}</div>
+          <div class="queue-artist">${g.presets.length} preset(s) available</div>
+        </div>
+      `;
+      item.onclick = () => {
+        autoEqInput.value = g.device;
+        autoEqDrop.classList.add('hidden');
+        runAutoEqSearch();
+      };
+      autoEqDrop.appendChild(item);
+    });
+    autoEqDrop.classList.remove('hidden');
+  }, 220);
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.autoeq-search-row')) autoEqDrop.classList.add('hidden');
+});
