@@ -270,11 +270,15 @@ function playTrack(index) {
     fsBg.style.backgroundImage = '';
   }
 
-  // Trigger album flow animation
-  const artWrap = document.querySelector('.album-art-wrapper');
-  artWrap.classList.remove('album-flow');
-  void artWrap.offsetWidth;
-  artWrap.classList.add('album-flow');
+  // Trigger album flow & smooth track-change transitions
+  ['.album-art-wrapper', '.track-meta', '.mini-info', '.fs-art-wrap', '.fs-meta'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    const cls = sel === '.album-art-wrapper' ? 'album-flow' : 'track-transition';
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  });
 
   // Load synced lyrics (local .lrc or online fallback)
   loadLyricsForTrack(t);

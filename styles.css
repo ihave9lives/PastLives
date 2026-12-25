@@ -1906,3 +1906,13 @@ input[type="range"]#seek-bar::-webkit-slider-thumb:hover,
 input[type="range"]#fs-seek-bar::-webkit-slider-thumb:hover {
   transform: scale(1.2);
 }
+
+/* Smooth Track-Change Transition for Now Playing, Mini-Player & Full Screen */
+.track-transition {
+  animation: trackFadeSlide 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes trackFadeSlide {
+  0% { opacity: 0.2; transform: translateY(8px) scale(0.98); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+}
