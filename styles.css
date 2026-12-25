@@ -1788,3 +1788,11 @@ body.lyrics-ios .lyric-line.active {
     height: 340px;
   }
 }
+
+/* Hide scrollbar line in Lyrics & Full Screen Lyrics */
+.lyrics-container {
+  scrollbar-width: none;
+}
+.lyrics-container::-webkit-scrollbar {
+  display: none;
+}
