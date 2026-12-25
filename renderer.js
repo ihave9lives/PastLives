@@ -1563,3 +1563,23 @@ autoEqInput.addEventListener('input', () => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.autoeq-search-row')) autoEqDrop.classList.add('hidden');
 });
+
+// Remove Music Folder
+document.getElementById('btn-remove-folder').onclick = async () => {
+  localStorage.removeItem('poweramp_last_folder');
+  localStorage.removeItem('poweramp_last_song_path');
+  await window.powerampAPI.clearCache();
+  audio.pause();
+  audio.src = '';
+  tracks = [];
+  filteredTracks = [];
+  currentIndex = -1;
+  document.getElementById('track-count').textContent = '0';
+  document.getElementById('library-folder-label').textContent = 'No folder selected';
+  document.getElementById('mini-player').classList.add('hidden');
+  updatePlayIcon(false);
+  renderLibrary();
+  renderAlbums();
+  renderAlbumFlow();
+  renderHome();
+};

@@ -179,6 +179,11 @@ ipcMain.handle('rescan-folder', async (_event, folderPath) => {
   return data;
 });
 
+ipcMain.handle('clear-cache', () => {
+  try { if (fs.existsSync(CACHE_FILE)) fs.unlinkSync(CACHE_FILE); } catch (_) {}
+  return true;
+});
+
 ipcMain.handle('get-cover', async (_event, filePath) => {
   try {
     const mm = await import('music-metadata');
