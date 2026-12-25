@@ -299,6 +299,28 @@
             <div class="eq-divider"></div>
             <div id="eq-bands" class="eq-bands"></div>
           </div>
+
+          <!-- AutoEQ Headphone & IEM Preset Finder -->
+          <div class="autoeq-card">
+            <div class="autoeq-top">
+              <div>
+                <h3>Headphone &amp; IEM Presets (AutoEQ Online)</h3>
+                <p id="autoeq-count" class="eq-sub">Search any headphone or IEM to load its online EQ presets</p>
+              </div>
+              <div class="autoeq-search-row">
+                <input type="text" id="autoeq-search" class="custom-select" placeholder="e.g. Sony WH-1000XM4, Moondrop, HD 600..." style="width:280px;" />
+                <button id="btn-autoeq-search" class="spotlight-btn">Search</button>
+              </div>
+            </div>
+            <div id="autoeq-results" class="autoeq-results"></div>
+            <div id="autoeq-preview" class="autoeq-preview hidden">
+              <div class="autoeq-preview-head">
+                <span id="autoeq-selected-name" style="font-weight:600;">Preset</span>
+                <button id="btn-autoeq-apply" class="spotlight-btn">Apply Preset</button>
+              </div>
+              <canvas id="eq-graph" width="700" height="110"></canvas>
+            </div>
+          </div>
         </section>
 
         <!-- Lyrics View -->

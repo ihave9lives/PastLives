@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('powerampAPI', {
   getCover: (filePath) => ipcRenderer.invoke('get-cover', filePath),
   getLyrics: (trackInfo) => ipcRenderer.invoke('get-lyrics', trackInfo),
   updateDiscordRPC: (info) => ipcRenderer.send('update-discord-rpc', info),
+  searchAutoEq: (q) => ipcRenderer.invoke('search-autoeq', q),
+  fetchAutoEqPreset: (p) => ipcRenderer.invoke('fetch-autoeq-preset', p),
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),

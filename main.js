@@ -355,3 +355,67 @@ ipcMain.on('update-discord-rpc', (_event, payload) => {
   lastRpcPayload = payload;
   applyDiscordActivity(payload);
 });
+
+// AutoEQ Headphone & IEM Preset Finder
+let autoEqIndexCache = null;
+
+async function getAutoEqIndex() {
+  if (autoEqIndexCache) return autoEqIndexCache;
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md');
+    if (res.ok) {
+      const text = await res.text();
+      const items = [];
+      const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+      let m;
+      while ((m = regex.exec(text)) !== null) {
+        items.push({ name: m[1], path: m[2] });
+      }
+      autoEqIndexCache = items;
+      return items;
+    }
+  } catch (_) {}
+  return [];
+}
+
+ipcMain.handle('search-autoeq', async (_event, query) => {
+  const index = await getAutoEqIndex();
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return [];
+  const matches = index.filter(i => i.name.toLowerCase().includes(q));
+  // Group by device name
+  const grouped = new Map();
+  for (const item of matches.slice(0, 60)) {
+    const parts = item.path.split('/');
+    const source = parts[0] || 'AutoEQ';
+    const device = item.name;
+    if (!grouped.has(device)) grouped.set(device, []);
+    grouped.get(device).push({ source, path: item.path, name: device });
+  }
+  return Array.from(grouped.entries()).slice(0, 15).map(([device, presets]) => ({ device, presets }));
+});
+
+ipcMain.handle('fetch-autoeq-preset', async (_event, presetPath) => {
+  try {
+    const cleanPath = presetPath.replace(/^\.\//, '');
+    const fileName = encodeURIComponent(cleanPath.split('/').pop() + ' FixedBandEQ.txt');
+    const url = `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/${cleanPath}/${fileName}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const txt = await res.text();
+      let preamp = 0;
+      const bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (const line of txt.split(/\r?\n/)) {
+        const pm = line.match(/Preamp:\s*([-\d.]+)\s*dB/i);
+        if (pm) preamp = parseFloat(pm[1]);
+        const fm = line.match(/Filter\s+(\d+):\s*ON\s+PK\s+Fc\s+(\d+)\s*Hz\s+Gain\s+([-\d.]+)\s*dB/i);
+        if (fm) {
+          const idx = parseInt(fm[1], 10) - 1;
+          if (idx >= 0 && idx < 10) bands[idx] = parseFloat(fm[3]);
+        }
+      }
+      return { preamp, bands };
+    }
+  } catch (_) {}
+  return null;
+});

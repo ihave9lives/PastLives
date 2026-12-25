@@ -1409,3 +1409,99 @@ document.addEventListener('contextmenu', (e) => {
   const idx = tracks.findIndex(t => t.title === titleText);
   if (idx >= 0) showContextMenu(e, idx);
 });
+
+// AutoEQ Headphone & IEM Preset Finder + Graph
+let pendingAutoEqPreset = null;
+
+function drawEqGraph(bands) {
+  const canvas = document.getElementById('eq-graph');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Zero dB center line
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  // Curve
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  bands.forEach((db, i) => {
+    const x = (i / (bands.length - 1)) * (w - 20) + 10;
+    const y = h / 2 - (db / 12) * (h / 2 - 12);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Points
+  ctx.fillStyle = accentColor;
+  bands.forEach((db, i) => {
+    const x = (i / (bands.length - 1)) * (w - 20) + 10;
+    const y = h / 2 - (db / 12) * (h / 2 - 12);
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+async function runAutoEqSearch() {
+  const q = document.getElementById('autoeq-search').value.trim();
+  if (!q) return;
+  const countEl = document.getElementById('autoeq-count');
+  const resultsEl = document.getElementById('autoeq-results');
+  countEl.textContent = 'Searching AutoEQ online database...';
+  resultsEl.innerHTML = '';
+
+  const groups = await window.powerampAPI.searchAutoEq(q);
+  if (!groups || groups.length === 0) {
+    countEl.textContent = `0 presets found for "${q}"`;
+    return;
+  }
+
+  const totalPresets = groups.reduce((acc, g) => acc + g.presets.length, 0);
+  countEl.textContent = `Found ${groups.length} devices (${totalPresets} presets available)`;
+
+  groups.forEach(g => {
+    g.presets.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'autoeq-chip';
+      btn.textContent = `${g.device} (${p.source})`;
+      btn.onclick = async () => {
+        countEl.textContent = `${g.presets.length} preset(s) available for ${g.device}`;
+        const data = await window.powerampAPI.fetchAutoEqPreset(p.path);
+        if (!data) return;
+        pendingAutoEqPreset = { name: `${g.device} (${p.source})`, ...data };
+        document.getElementById('autoeq-selected-name').textContent = pendingAutoEqPreset.name;
+        document.getElementById('autoeq-preview').classList.remove('hidden');
+        drawEqGraph(data.bands);
+      };
+      resultsEl.appendChild(btn);
+    });
+  });
+}
+
+document.getElementById('btn-autoeq-search').onclick = runAutoEqSearch;
+document.getElementById('autoeq-search').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runAutoEqSearch();
+});
+
+document.getElementById('btn-autoeq-apply').onclick = () => {
+  if (!pendingAutoEqPreset) return;
+  const { preamp, bands, name } = pendingAutoEqPreset;
+  const pSlider = document.getElementById('preamp-slider');
+  pSlider.value = preamp;
+  pSlider.dispatchEvent(new Event('input'));
+  bands.forEach((v, i) => {
+    sliders[i].value = v;
+    document.getElementById(`eq-db-${i}`).textContent = `${v > 0 ? '+' : ''}${v} dB`;
+    if (eqFilters[i] && eqEnabled) eqFilters[i].gain.value = v;
+  });
+  document.getElementById('eq-status-text').textContent = `DSP: ${name}`;
+};
