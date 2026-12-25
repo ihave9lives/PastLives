@@ -542,6 +542,13 @@ function decorateLyricEmoji(text) {
   return emoji ? `${text} <span class="lyric-emoji">${emoji}</span>` : text;
 }
 
+function formatLyricWords(text) {
+  const words = text.split(' ').map((w, i) =>
+    `<span class="lyric-word" style="animation-delay:${Math.min(i * 45, 450)}ms">${w}</span>`
+  ).join(' ');
+  return decorateLyricEmoji(words);
+}
+
 function renderLyrics() {
   const container = document.getElementById('lyrics-container');
   container.innerHTML = '';
@@ -549,7 +556,7 @@ function renderLyrics() {
     const div = document.createElement('div');
     div.className = 'lyric-line';
     div.id = `lyric-${idx}`;
-    div.innerHTML = decorateLyricEmoji(line.text);
+    div.innerHTML = formatLyricWords(line.text);
     div.onclick = () => {
       if (audio.duration) audio.currentTime = line.time;
     };
@@ -657,7 +664,7 @@ renderLyrics = function () {
       const div = document.createElement('div');
       div.className = 'lyric-line';
       div.id = `fs-lyric-${idx}`;
-      div.innerHTML = decorateLyricEmoji(line.text);
+      div.innerHTML = formatLyricWords(line.text);
       div.onclick = () => { if (audio.duration) audio.currentTime = line.time; };
       fsContainer.appendChild(div);
     });
@@ -1297,4 +1304,17 @@ if (window.powerampAPI?.onMediaAction) {
     else if (action === 'play') document.getElementById('btn-play').click();
     else if (action === 'next') document.getElementById('btn-next').click();
   });
+}
+
+// Full Screen Volume Sync
+const fsVolBar = document.getElementById('fs-volume-bar');
+const mainVolBar = document.getElementById('volume-bar');
+if (fsVolBar && mainVolBar) {
+  fsVolBar.value = mainVolBar.value;
+  fsVolBar.oninput = (e) => {
+    audio.volume = parseFloat(e.target.value);
+    mainVolBar.value = e.target.value;
+  };
+  fsVolBar.onchange = (e) => localStorage.setItem('poweramp_volume', e.target.value);
+  mainVolBar.addEventListener('input', () => { fsVolBar.value = mainVolBar.value; });
 }

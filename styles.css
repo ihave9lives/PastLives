@@ -1796,3 +1796,30 @@ body.lyrics-ios .lyric-line.active {
 .lyrics-container::-webkit-scrollbar {
   display: none;
 }
+
+/* Full Screen Volume & Word-by-Word Pop-In */
+.fs-volume {
+  margin-left: 0 !important;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+#fs-volume-bar {
+  width: 140px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.lyric-word {
+  display: inline-block;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.28s ease;
+}
+
+.lyric-line.active .lyric-word {
+  animation: wordPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes wordPop {
+  0% { opacity: 0.35; transform: translateY(6px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
