@@ -492,7 +492,7 @@ function parseLRC(lrcText) {
       if (text) result.push({ time, text });
     }
   }
-  return result;
+  return result.sort((a, b) => a.time - b.time);
 }
 
 async function loadLyricsForTrack(t) {
@@ -573,10 +573,16 @@ function renderLyrics() {
 
 function syncLyrics(currentTime) {
   if (parsedLyrics.length === 0) return;
-  let idx = -1;
-  for (let i = 0; i < parsedLyrics.length; i++) {
-    if (currentTime >= parsedLyrics[i].time) idx = i;
-    else break;
+  const t = currentTime + 0.12; // slight lookahead for crisp on-beat sync
+  let lo = 0, hi = parsedLyrics.length - 1, idx = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (parsedLyrics[mid].time <= t) {
+      idx = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
   if (idx !== activeLyricIndex) {
     if (activeLyricIndex >= 0) {
@@ -1325,3 +1331,11 @@ if (fsVolBar && mainVolBar) {
   fsVolBar.onchange = (e) => localStorage.setItem('poweramp_volume', e.target.value);
   mainVolBar.addEventListener('input', () => { fsVolBar.value = mainVolBar.value; });
 }
+
+// 60fps Crisp Lyrics Sync Loop
+(function lyricRafLoop() {
+  if (!audio.paused && parsedLyrics.length > 0) {
+    syncLyrics(audio.currentTime);
+  }
+  requestAnimationFrame(lyricRafLoop);
+})();
